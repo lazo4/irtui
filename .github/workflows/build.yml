@@ -21,7 +21,7 @@ jobs:
     - if: startsWith(matrix.os, 'ubuntu')
       run: |
         sudo apt-get update
-        sudo apt-get install -y libchafa-dev pkg-config libglib2.0-dev
+        sudo apt-get install -y libchafa-dev pkg-config libglib2.0-dev libvulkan1 mesa-vulkan-drivers
     - if: matrix.os == 'macos-latest'
       run: brew install chafa
     - name: Build
