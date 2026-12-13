@@ -315,9 +315,47 @@ impl App {
         }
     }
 
-    /// Stub for playing the honk sound when the honk option is chosen.
+    /// Download and play the honk sound without blocking the event loop.
     fn play_honk_sound(&self) {
-        debug!("Honk sound requested (stub)");
+        tokio::spawn(async {
+            let response = match Client::new()
+                .get("https://neal.fun/internet-roadtrip/honk-long.mp3")
+                .send()
+                .await
+            {
+                Ok(response) => response,
+                Err(error) => {
+                    warn!(%error, "Failed to download honk sound");
+                    return;
+                }
+            };
+
+            let bytes = match response.bytes().await {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    warn!(%error, "Failed to read honk sound response");
+                    return;
+                }
+            };
+
+            let playback = tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
+                use std::io::Cursor;
+
+                let (_stream, stream_handle) = rodio::OutputStream::try_default()?;
+                let sink = rodio::Sink::try_new(&stream_handle)?;
+                let source = rodio::Decoder::new(Cursor::new(bytes))?;
+                sink.append(source);
+                sink.sleep_until_end();
+                Ok(())
+            })
+            .await;
+
+            match playback {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => warn!(%error, "Failed to play honk sound"),
+                Err(error) => warn!(%error, "Honk sound playback task failed"),
+            }
+        });
     }
 
     /// Set running to false to quit the application.
