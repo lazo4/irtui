@@ -24,7 +24,7 @@ jobs:
 
     strategy:
       matrix:
-        os: ['ubuntu-latest', 'macos-latest', 'macos-26-intel', 'windows-latest']
+        os: ['ubuntu-latest', 'macos-latest', 'windows-latest']
 
     steps:
     - uses: actions/checkout@v7
@@ -45,9 +45,6 @@ jobs:
 
     - if: matrix.os == 'macos-latest'
       run: mv target/release/irtui target/release/irtui-aarch64-macos
-
-    - if: matrix.os == 'macos-26-intel'
-      run: mv target/release/irtui target/release/irtui-x86_64-macos
 
     - if: matrix.os == 'windows-latest'
       run: mv target/release/irtui.exe target/release/irtui-x86_64-windows.exe
