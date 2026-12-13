@@ -457,6 +457,7 @@ mod tests {
                 },
             ],
             vote_counts: HashMap::from([(-1, 3), (-2, 2), (0, 8), (1, 3)]),
+            chosen: 0,
             end_time,
             chat_events: Vec::new(),
             distance: 10000.0,

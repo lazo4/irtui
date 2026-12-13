@@ -40,6 +40,8 @@ pub struct WSEvent {
     pub total_users: u16,
     pub vote_counts: HashMap<i8, u16>,
     pub options: Vec<VoteOption>,
+    /// Index of the selected option
+    pub chosen: usize,
     // #[serde(deserialize_with = "deserialize_datetime_utc_from_milliseconds")]
     pub end_time: u64,
     pub chat_events: Vec<ChatEvent>,
@@ -134,6 +136,7 @@ fn test_ws_event_deserialization() {
         "options": [
             { "heading": 10.0, "pano": "p1" }
         ],
+        "chosen": 0,
         "endTime": 1000,
         "chatEvents": [
             {
@@ -155,6 +158,7 @@ fn test_ws_event_deserialization() {
     assert_eq!(event.total_users, 123);
     assert_eq!(event.vote_counts.get(&1), Some(&10));
     assert_eq!(event.options.len(), 1);
+    assert_eq!(event.chosen, 0);
     assert_eq!(event.end_time, 1000);
     assert_eq!(event.distance, 30000.0);
 }
