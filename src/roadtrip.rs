@@ -40,8 +40,8 @@ pub struct WSEvent {
     pub total_users: u16,
     pub vote_counts: HashMap<i8, u16>,
     pub options: Vec<VoteOption>,
-    /// Index of the selected option
-    pub chosen: usize,
+    /// Selected option identifier, including special negative choices
+    pub chosen: i8,
     // #[serde(deserialize_with = "deserialize_datetime_utc_from_milliseconds")]
     pub end_time: u64,
     pub chat_events: Vec<ChatEvent>,

@@ -238,6 +238,10 @@ impl App {
     ) -> anyhow::Result<()> {
         match roadtrip_event {
             RoadtripEvent::WS(evt) => {
+                if evt.chosen == -2 {
+                    self.play_honk_sound();
+                }
+
                 debug!(
                     users_online = evt.total_users,
                     location = ?evt.location,
@@ -309,6 +313,11 @@ impl App {
             }
             _ => debug!(code = ?key_event.code, "Unhandled key event"),
         }
+    }
+
+    /// Stub for playing the honk sound when the honk option is chosen.
+    fn play_honk_sound(&self) {
+        debug!("Honk sound requested (stub)");
     }
 
     /// Set running to false to quit the application.
