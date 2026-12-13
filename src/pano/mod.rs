@@ -195,7 +195,7 @@ pub async fn render_pano_from_metadata(
     })?;
     rx.recv().unwrap().unwrap();
 
-    let data = buffer_slice.get_mapped_range();
+    let data = buffer_slice.get_mapped_range()?;
     let mut pixel_data = Vec::with_capacity((out_w * out_h * 4) as usize);
     for chunk in data.chunks_exact(padded_bytes_per_row as usize) {
         pixel_data.extend_from_slice(&chunk[..unpadded_bytes_per_row as usize]);
