@@ -33,6 +33,7 @@ pub struct VoteOption {
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct WSEvent {
+    pub stop: u64,
     pub pano: String,
     pub heading: f64,
     pub location: Location,
@@ -122,6 +123,7 @@ impl WSBackend {
 fn test_ws_event_deserialization() {
     let json = r##"
     {
+        "stop": 6743224,
         "pano": "abc123",
         "heading": 42.5,
         "location": {
@@ -154,6 +156,7 @@ fn test_ws_event_deserialization() {
 
     let event: WSEvent = serde_json::from_str(json).unwrap();
 
+    assert_eq!(event.stop, 6743224);
     assert_eq!(event.pano, "abc123");
     assert_eq!(event.total_users, 123);
     assert_eq!(event.vote_counts.get(&1), Some(&10));

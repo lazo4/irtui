@@ -86,6 +86,9 @@ pub struct App {
 
     /// The distance covered by the roadtrip, in miles
     pub odometer: Odometer,
+
+    /// Stop ID for which the most recent honk was played
+    last_honk_stop: Option<u64>,
 }
 
 impl App {
@@ -159,6 +162,7 @@ impl App {
                 ..Hivechat::default()
             },
             odometer: Odometer::default(),
+            last_honk_stop: None,
         }
     }
 
@@ -238,7 +242,7 @@ impl App {
     ) -> anyhow::Result<()> {
         match roadtrip_event {
             RoadtripEvent::WS(evt) => {
-                if evt.chosen == -2 {
+                if evt.chosen == -2 && self.should_play_honk_for_stop(evt.stop) {
                     self.play_honk_sound();
                 }
 
@@ -315,6 +319,16 @@ impl App {
         }
     }
 
+    /// Return true when this stop differs from the one that last triggered a honk.
+    fn should_play_honk_for_stop(&mut self, stop: u64) -> bool {
+        if self.last_honk_stop == Some(stop) {
+            false
+        } else {
+            self.last_honk_stop = Some(stop);
+            true
+        }
+    }
+
     /// Download and play the honk sound without blocking the event loop.
     fn play_honk_sound(&self) {
         tokio::spawn(async {
@@ -378,6 +392,15 @@ mod tests {
         let (pano_tx, pano_rx) = tokio::sync::mpsc::channel::<PanoRequest>(10);
         let sender = evt_handler.sender.clone();
         (App::new(evt_handler, pano_tx, Vec::new()), sender, pano_rx)
+    }
+
+    #[test]
+    fn test_honk_stop_deduplication() {
+        let (mut app, _, _) = new_test_app();
+
+        assert!(app.should_play_honk_for_stop(6743224));
+        assert!(!app.should_play_honk_for_stop(6743224));
+        assert!(app.should_play_honk_for_stop(6743225));
     }
 
     #[tokio::test]
@@ -481,6 +504,7 @@ mod tests {
         let (mut app, sender, mut pano_rx) = new_test_app();
         let end_time = Utc::now().timestamp() as u64 + 7;
         let event = Event::RoadTrip(RoadtripEvent::WS(WSEvent {
+            stop: 6743224,
             pano: "tXVQoL_JtBEBbV7LYKW_2A".to_string(),
             heading: 90.0,
             location: Location {
