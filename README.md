@@ -17,7 +17,7 @@ Actual results may vary, according to fonts and terminal support.
 - [x] Bare bones: pano rendering and vote counts
 - [x] Hivechat
 - [x] Odometer
-- [ ] Honking
+- [x] Honking
 - [ ] Voting (See [note](#a-note-about-voting))
 - [ ] Minimap
 - [ ] Display and play the radio
@@ -44,16 +44,21 @@ If your platform isn't available, or if you'd like to run the HEAD version, you 
 ### Prerequisites
 You'll need:
 - [Rust](rustup.rs)
-- Chafa:
-  Macos: `brew install chafa`
-  Linux: `sudo apt install libchafa-dev libglib2.0-dev`
-- Pkg-Config: only for linux
-- [CMake](https://cmake.org/download/)
+
+#### Macos
+- Chafa: `brew install chafa`
+
+#### Linux
+- Chafa: `sudo apt install libchafa-dev libglib2.0-dev`
+- ALSA: `sudo apt install libasound2-dev`
+- Pkg-Config: `sudo apt install pkg-config`
 
 ### Features
 You'll have to choose a way of linking chafa, based on your platform:
 - `chafa-dyn`: Dynamically link to libchafa, supported on macos and linux
 - `chafa-static`: Statically link to libchafa, only supported on linux, requires `libsysprof-capture-4-dev`
+
+Note: Sadly, I couldn't find a way to link chafa on windows, so windows builds fall back to halfblocks for now.
 
 If no features are specified, chafa won't be used, and the image will be rendered with halfblocks.
 
