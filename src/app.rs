@@ -111,24 +111,11 @@ impl App {
         debug!("Fetching chat messages");
 
         let response = Client::builder()
-            .emulation(Emulation::Firefox139)
+            .emulation(Emulation::Firefox151)
             .build()?
             .get("https://internet-roadtrip.neal.fun/chat")
-            .header("Host", "internet-roadtrip.neal.fun")
-            .header("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/139.0")
-            .header("Accept", "*/*")
-            .header("Accept-Language", "r,fr-FR;q=0.8,en-US;q=0.5,en;q=0.3")
-            .header("Prefer", "safe")
-            .header("Accept-Encoding", "gzip, deflate, br, zstd")
             .header("Referer", "https://neal.fun/")
             .header("Origin", "https://neal.fun")
-            .header("Sec-GPC", "1")
-            .header("Connection", "keep-alive")
-            .header("Sec-Fetch-Dest", "empty")
-            .header("Sec-Fetch-Mode", "cors")
-            .header("Sec-Fetch-Site", "same-site")
-            .header("Priority", "u=4")
-            .header("TE", "trailers")
             .send()
             .await?
             .json()

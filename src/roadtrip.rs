@@ -2,10 +2,11 @@ use std::collections::HashMap;
 
 use futures::StreamExt;
 use ratatui::style::Color;
+use ratatui::text::ToText;
 use serde::Deserialize;
 use serde_aux::prelude::*;
 use tracing::{Level, debug, error, info, instrument};
-use wreq::{Client, WebSocket};
+use wreq::{Client, ws};
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct ChatEvent {
@@ -61,7 +62,7 @@ pub struct Location {
 
 /// Websocket client that connects to the IRT websocket
 pub struct WSBackend {
-    socket: WebSocket,
+    socket: ws::WebSocket,
 }
 
 impl WSBackend {
