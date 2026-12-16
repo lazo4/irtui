@@ -86,6 +86,9 @@ pub struct App {
 
     /// The distance covered by the roadtrip, in miles
     pub odometer: Odometer,
+
+    /// Stop ID for which the most recent honk was played
+    last_honk_stop: Option<u64>,
 }
 
 impl App {
@@ -108,24 +111,11 @@ impl App {
         debug!("Fetching chat messages");
 
         let response = Client::builder()
-            .emulation(Emulation::Firefox139)
+            .emulation(Emulation::Firefox151)
             .build()?
             .get("https://internet-roadtrip.neal.fun/chat")
-            .header("Host", "internet-roadtrip.neal.fun")
-            .header("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/139.0")
-            .header("Accept", "*/*")
-            .header("Accept-Language", "r,fr-FR;q=0.8,en-US;q=0.5,en;q=0.3")
-            .header("Prefer", "safe")
-            .header("Accept-Encoding", "gzip, deflate, br, zstd")
             .header("Referer", "https://neal.fun/")
             .header("Origin", "https://neal.fun")
-            .header("Sec-GPC", "1")
-            .header("Connection", "keep-alive")
-            .header("Sec-Fetch-Dest", "empty")
-            .header("Sec-Fetch-Mode", "cors")
-            .header("Sec-Fetch-Site", "same-site")
-            .header("Priority", "u=4")
-            .header("TE", "trailers")
             .send()
             .await?
             .json()
@@ -159,6 +149,7 @@ impl App {
                 ..Hivechat::default()
             },
             odometer: Odometer::default(),
+            last_honk_stop: None,
         }
     }
 
@@ -238,6 +229,10 @@ impl App {
     ) -> anyhow::Result<()> {
         match roadtrip_event {
             RoadtripEvent::WS(evt) => {
+                if evt.chosen == -2 && self.should_play_honk_for_stop(evt.stop) {
+                    self.play_honk_sound();
+                }
+
                 debug!(
                     users_online = evt.total_users,
                     location = ?evt.location,
@@ -311,6 +306,59 @@ impl App {
         }
     }
 
+    /// Return true when this stop differs from the one that last triggered a honk.
+    fn should_play_honk_for_stop(&mut self, stop: u64) -> bool {
+        if self.last_honk_stop == Some(stop) {
+            false
+        } else {
+            self.last_honk_stop = Some(stop);
+            true
+        }
+    }
+
+    /// Download and play the honk sound without blocking the event loop.
+    fn play_honk_sound(&self) {
+        tokio::spawn(async {
+            let response = match Client::new()
+                .get("https://neal.fun/internet-roadtrip/honk-long.mp3")
+                .send()
+                .await
+            {
+                Ok(response) => response,
+                Err(error) => {
+                    warn!(%error, "Failed to download honk sound");
+                    return;
+                }
+            };
+
+            let bytes = match response.bytes().await {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    warn!(%error, "Failed to read honk sound response");
+                    return;
+                }
+            };
+
+            let playback = tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
+                use std::io::Cursor;
+
+                let (_stream, stream_handle) = rodio::OutputStream::try_default()?;
+                let sink = rodio::Sink::try_new(&stream_handle)?;
+                let source = rodio::Decoder::new(Cursor::new(bytes))?;
+                sink.append(source);
+                sink.sleep_until_end();
+                Ok(())
+            })
+            .await;
+
+            match playback {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => warn!(%error, "Failed to play honk sound"),
+                Err(error) => warn!(%error, "Honk sound playback task failed"),
+            }
+        });
+    }
+
     /// Set running to false to quit the application.
     pub fn quit(&mut self) {
         self.running = false;
@@ -331,6 +379,15 @@ mod tests {
         let (pano_tx, pano_rx) = tokio::sync::mpsc::channel::<PanoRequest>(10);
         let sender = evt_handler.sender.clone();
         (App::new(evt_handler, pano_tx, Vec::new()), sender, pano_rx)
+    }
+
+    #[test]
+    fn test_honk_stop_deduplication() {
+        let (mut app, _, _) = new_test_app();
+
+        assert!(app.should_play_honk_for_stop(6743224));
+        assert!(!app.should_play_honk_for_stop(6743224));
+        assert!(app.should_play_honk_for_stop(6743225));
     }
 
     #[tokio::test]
@@ -434,6 +491,7 @@ mod tests {
         let (mut app, sender, mut pano_rx) = new_test_app();
         let end_time = Utc::now().timestamp() as u64 + 7;
         let event = Event::RoadTrip(RoadtripEvent::WS(WSEvent {
+            stop: 6743224,
             pano: "tXVQoL_JtBEBbV7LYKW_2A".to_string(),
             heading: 90.0,
             location: Location {
@@ -457,6 +515,7 @@ mod tests {
                 },
             ],
             vote_counts: HashMap::from([(-1, 3), (-2, 2), (0, 8), (1, 3)]),
+            chosen: 0,
             end_time,
             chat_events: Vec::new(),
             distance: 10000.0,

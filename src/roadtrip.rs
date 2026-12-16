@@ -2,10 +2,11 @@ use std::collections::HashMap;
 
 use futures::StreamExt;
 use ratatui::style::Color;
+use ratatui::text::ToText;
 use serde::Deserialize;
 use serde_aux::prelude::*;
 use tracing::{Level, debug, error, info, instrument};
-use wreq::{Client, WebSocket};
+use wreq::{Client, ws};
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct ChatEvent {
@@ -33,6 +34,7 @@ pub struct VoteOption {
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct WSEvent {
+    pub stop: u64,
     pub pano: String,
     pub heading: f64,
     pub location: Location,
@@ -40,6 +42,8 @@ pub struct WSEvent {
     pub total_users: u16,
     pub vote_counts: HashMap<i8, u16>,
     pub options: Vec<VoteOption>,
+    /// Selected option identifier, including special negative choices
+    pub chosen: i8,
     // #[serde(deserialize_with = "deserialize_datetime_utc_from_milliseconds")]
     pub end_time: u64,
     pub chat_events: Vec<ChatEvent>,
@@ -58,7 +62,7 @@ pub struct Location {
 
 /// Websocket client that connects to the IRT websocket
 pub struct WSBackend {
-    socket: WebSocket,
+    socket: ws::WebSocket,
 }
 
 impl WSBackend {
@@ -120,6 +124,7 @@ impl WSBackend {
 fn test_ws_event_deserialization() {
     let json = r##"
     {
+        "stop": 6743224,
         "pano": "abc123",
         "heading": 42.5,
         "location": {
@@ -134,6 +139,7 @@ fn test_ws_event_deserialization() {
         "options": [
             { "heading": 10.0, "pano": "p1" }
         ],
+        "chosen": 0,
         "endTime": 1000,
         "chatEvents": [
             {
@@ -151,10 +157,12 @@ fn test_ws_event_deserialization() {
 
     let event: WSEvent = serde_json::from_str(json).unwrap();
 
+    assert_eq!(event.stop, 6743224);
     assert_eq!(event.pano, "abc123");
     assert_eq!(event.total_users, 123);
     assert_eq!(event.vote_counts.get(&1), Some(&10));
     assert_eq!(event.options.len(), 1);
+    assert_eq!(event.chosen, 0);
     assert_eq!(event.end_time, 1000);
     assert_eq!(event.distance, 30000.0);
 }
