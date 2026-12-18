@@ -88,7 +88,7 @@ pub struct App {
     pub odometer: Odometer,
 
     /// Stop ID for which the most recent honk was played
-    last_honk_stop: Option<u64>,
+    prev_stop: Option<u64>,
 }
 
 impl App {
@@ -121,6 +121,13 @@ impl App {
             .json()
             .await?;
 
+        debug!("Fetching honk audio");
+
+        let honk = Client::builder()
+            .emulation(Emulation::Firefox151)
+            .build()?
+            .get("https://neal.fun/internet-roadtrip/honk-long.mp3");
+
         debug!("App initialized successfully");
         Ok(App::new(evt_handler, pano_tx, response))
     }
@@ -149,7 +156,7 @@ impl App {
                 ..Hivechat::default()
             },
             odometer: Odometer::default(),
-            last_honk_stop: None,
+            prev_stop: None,
         }
     }
 
@@ -229,15 +236,19 @@ impl App {
     ) -> anyhow::Result<()> {
         match roadtrip_event {
             RoadtripEvent::WS(evt) => {
-                if evt.chosen == -2 && self.should_play_honk_for_stop(evt.stop) {
-                    self.play_honk_sound();
-                }
-
                 debug!(
                     users_online = evt.total_users,
                     location = ?evt.location,
                     "Received roadtrip update"
                 );
+
+                if Some(evt.stop) != self.prev_stop {
+                    self.prev_stop = Some(evt.stop);
+
+                    if evt.chosen == -2 {
+                        self.play_honk_sound();
+                    }
+                }
 
                 self.users_online = evt.total_users;
                 let panoid = evt.pano.clone();
@@ -306,16 +317,6 @@ impl App {
         }
     }
 
-    /// Return true when this stop differs from the one that last triggered a honk.
-    fn should_play_honk_for_stop(&mut self, stop: u64) -> bool {
-        if self.last_honk_stop == Some(stop) {
-            false
-        } else {
-            self.last_honk_stop = Some(stop);
-            true
-        }
-    }
-
     /// Download and play the honk sound without blocking the event loop.
     fn play_honk_sound(&self) {
         tokio::spawn(async {
@@ -379,15 +380,6 @@ mod tests {
         let (pano_tx, pano_rx) = tokio::sync::mpsc::channel::<PanoRequest>(10);
         let sender = evt_handler.sender.clone();
         (App::new(evt_handler, pano_tx, Vec::new()), sender, pano_rx)
-    }
-
-    #[test]
-    fn test_honk_stop_deduplication() {
-        let (mut app, _, _) = new_test_app();
-
-        assert!(app.should_play_honk_for_stop(6743224));
-        assert!(!app.should_play_honk_for_stop(6743224));
-        assert!(app.should_play_honk_for_stop(6743225));
     }
 
     #[tokio::test]
