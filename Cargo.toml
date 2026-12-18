@@ -41,7 +41,7 @@ wgpu = { version = "30.0.0", default-features = false, features = [
   "gles",
   "parking_lot",
 ] }
-glam = "0.33.0"
+glam = "0.34.3"
 bytemuck = "1.25.0"
 wreq = { version = "0.16.5", features = ["json", "ws"] }
 wreq-util = "0.2.1"
